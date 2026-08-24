@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Philmans Master Suite - V153.0 (Input Focus Glitch Fix)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #059669; border-radius: 10px; }
+        .ph-retail::placeholder { color: #94a3b8 !important; opacity: 0.8 !important; font-weight: 500; font-size: 14px; }
+        .ph-ws::placeholder { color: #94a3b8 !important; opacity: 0.8 !important; font-weight: 500; font-size: 14px; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .tab-btn.active { background-color: #059669; color: #ffffff; font-weight: 900; }
+        .tab-btn-claim.active { background-color: #d97706; color: #ffffff; font-weight: 900; }
+        .tab-btn-waste.active { background-color: #dc2626; color: #ffffff; font-weight: 900; }
+    </style>
+</head>
+<body class="bg-slate-100 p-2 md:p-6 font-sans text-slate-800 antialiased">
+    <div class="max-w-[1650px] mx-auto bg-white shadow-xl rounded-3xl border border-slate-200 overflow-hidden">
+        
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-emerald-950 via-emerald-900 to-slate-900 p-5 text-white flex flex-col md:flex-row justify-between items-center border-b-4 border-emerald-500 shadow-md">
+            <div class="flex items-center gap-3.5">
+                <div class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 p-3 rounded-2xl text-2xl shadow-inner">🌿</div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black uppercase tracking-tight leading-none text-emerald-50">Philmans Modern Botanicals</h1>
+                    <p class="text-emerald-400 text-xs font-semibold mt-1 tracking-wider uppercase italic">V153.0 • Smooth Input Entry & Complete Catalog</p>
+                </div>
+            </div>
+
+            <!-- View Switcher Tabs -->
+            <div class="flex bg-black/40 p-1.5 rounded-2xl border border-emerald-500/30 my-3 md:my-0 backdrop-blur-sm gap-1">
+                <button onclick="switchTab('orders')" id="nav-orders" class="tab-btn active px-4 py-2 rounded-xl text-xs uppercase transition-all">
+                    📋 Order Workspace
+                </button>
+                <button onclick="switchTab('waste')" id="nav-waste" class="tab-btn tab-btn-waste px-4 py-2 rounded-xl text-xs uppercase transition-all text-emerald-200 font-bold">
+                    🗑️ Internal Loss
+                </button>
+                <button onclick="switchTab('claim')" id="nav-claim" class="tab-btn tab-btn-claim px-4 py-2 rounded-xl text-xs uppercase transition-all text-emerald-200 font-bold">
+                    📢 Supplier Claim
+                </button>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <div class="bg-slate-900/60 border border-emerald-500/40 px-4 py-2 rounded-2xl text-center backdrop-blur-sm">
+                    <div class="text-[9px] font-bold text-emerald-400 uppercase tracking-widest">Total Units</div>
+                    <div id="stat-total-units" class="text-xl font-black font-mono leading-none text-white">0</div>
+                </div>
+                <div class="bg-slate-900/60 border border-amber-500/40 px-4 py-2 rounded-2xl text-center backdrop-blur-sm">
+                    <div class="text-[9px] font-bold text-amber-400 uppercase tracking-widest">Claim Credit (USD)</div>
+                    <div id="stat-claim-usd" class="text-xl font-black font-mono leading-none text-amber-400">$0.00</div>
+                </div>
+                <div class="bg-slate-900/80 p-2 rounded-2xl border border-emerald-700/50 text-right">
+                    <div class="text-[8px] font-bold text-emerald-400 uppercase tracking-widest pr-1 mb-0.5">PO Reference</div>
+                    <input type="text" id="poNumberInput" oninput="appState.poNumber = this.value; updateTotals();" class="bg-transparent text-white font-mono outline-none w-32 text-sm font-bold text-right border-b border-emerald-600 focus:border-emerald-400 transition-colors">
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-0">
+            <!-- Sidebar Controls -->
+            <div class="lg:col-span-2 p-4 bg-slate-50 border-r border-slate-200 space-y-4 overflow-y-auto max-h-screen lg:max-h-[880px] custom-scroll">
+                
+                <div class="bg-gradient-to-b from-emerald-800 to-emerald-900 p-4 rounded-2xl shadow-md text-white border-b-4 border-emerald-950 text-center">
+                    <div class="text-[9px] font-bold text-emerald-300 uppercase tracking-widest mb-1">Total CAD Investment</div>
+                    <div id="stat-grand-total-cad" class="text-3xl font-black tracking-tight font-mono">$0</div>
+                </div>
+
+                <!-- Box Packing Capacity Widget -->
+                <div class="bg-slate-900 p-3.5 rounded-2xl border border-slate-800 text-white space-y-2 shadow-sm">
+                    <div class="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider">
+                        <span class="text-emerald-400 flex items-center gap-1">📦 Container Capacity</span>
+                        <span id="box-fill-pct" class="font-mono text-white">0%</span>
+                    </div>
+                    
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden border border-slate-700">
+                        <div id="box-fill-bar" class="h-2.5 transition-all duration-300 rounded-full bg-emerald-500" style="width: 0%"></div>
+                    </div>
+                    
+                    <div class="flex justify-between text-[9px] text-slate-400 font-medium pt-0.5">
+                        <span>Boxes Needed: <strong id="box-needed-count" class="text-white font-mono font-bold">1</strong></span>
+                        <span id="box-space-left" class="text-emerald-400 font-bold">100% Left</span>
+                    </div>
+                </div>
+
+                <!-- Financial Variables Card -->
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-1 text-center">Logistics & Exchange</div>
+                    
+                    <div>
+                        <label class="text-[9px] font-bold uppercase text-slate-500 block mb-1">FX Rate (USD/CAD)</label>
+                        <input type="number" step="0.01" id="exRateInput" oninput="appState.exRate = parseFloat(this.value)||1.37; updateTotals();" class="w-full p-2 rounded-xl bg-slate-50 text-emerald-700 font-mono font-bold border border-slate-200 text-sm outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-2 space-y-2">
+                        <div class="text-[9px] uppercase text-slate-400 font-bold">Import Fees (USD)</div>
+                        
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span class="text-slate-600 font-medium truncate">Boxes ($4.10):</span>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="boxQtyInput" oninput="appState.logistics.boxQty = parseInt(this.value)||1; updateTotals();" class="w-8 p-1 text-center bg-slate-50 text-slate-800 rounded-lg border border-slate-200 text-xs font-bold">
+                                <span id="box-cost-total" class="font-mono text-emerald-600 font-bold">$4.10</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span class="text-slate-600 font-medium">Freight Airport:</span>
+                            <input type="number" step="1" id="freightInput" oninput="appState.logistics.freightFee = parseFloat(this.value)||0; updateTotals();" class="w-14 p-1 text-right bg-slate-50 text-emerald-600 font-mono font-bold rounded-lg border border-slate-200 text-xs">
+                        </div>
+
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span class="text-slate-600 font-medium">Export Docs:</span>
+                            <input type="number" step="1" id="exportDocsInput" oninput="appState.logistics.exportDocsFee = parseFloat(this.value)||0; updateTotals();" class="w-14 p-1 text-right bg-slate-50 text-emerald-600 font-mono font-bold rounded-lg border border-slate-200 text-xs">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-center">
+                        <div class="text-[8px] uppercase text-slate-400 font-bold">Landed Multiplier</div>
+                        <div id="stat-multiplier" class="text-base font-black text-emerald-600 font-mono">2.12x</div>
+                    </div>
+                </div>
+
+                <!-- Pricing Class Defaults -->
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2.5 text-left shadow-sm">
+                    <div class="flex border-b border-slate-100 pb-1 mb-1">
+                        <button onclick="appState.pricingTab='retail'; renderPricingDefaults(); updateTotals();" id="p-tab-retail" class="flex-1 text-[10px] uppercase pb-0.5 font-black text-emerald-700 border-b-2 border-emerald-600">Retail Def</button>
+                        <button onclick="appState.pricingTab='wholesale'; renderPricingDefaults(); updateTotals();" id="p-tab-ws" class="flex-1 text-[10px] uppercase pb-0.5 text-slate-400">WS Def</button>
+                    </div>
+                    <div id="pricing-defaults-list" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Action Hub Card -->
+                <div class="bg-slate-900 p-3.5 rounded-2xl shadow-sm space-y-2 text-center text-white">
+                    <button onclick="generatePDF()" class="w-full bg-emerald-600 text-white font-black py-2 rounded-xl text-[10px] uppercase hover:bg-emerald-500 transition-all shadow">📄 Export PO PDF</button>
+                    <button onclick="generateReceivingSheet()" class="w-full bg-teal-600 text-white font-black py-2 rounded-xl text-[10px] uppercase hover:bg-teal-500 transition-all shadow-sm">📦 Print Receiving Sheet</button>
+                    <button onclick="generateSupplierClaimPDF()" class="w-full bg-amber-600 text-white font-black py-2 rounded-xl text-[10px] uppercase hover:bg-amber-500 transition-all shadow-sm">📢 Supplier Claim PDF</button>
+                    <button onclick="exportStoreCSV()" class="w-full bg-slate-700 text-white font-black py-2 rounded-xl text-[10px] uppercase hover:bg-slate-600 transition-all">📊 Web Store CSV</button>
+                    <div class="border-t border-slate-800 my-2 pt-2 grid grid-cols-2 gap-1.5">
+                        <button onclick="saveOrderData()" class="bg-blue-600 text-white font-black py-1.5 rounded-lg text-[9px] uppercase hover:bg-blue-500">💾 Save JSON</button>
+                        <button onclick="document.getElementById('fileInput').click()" class="bg-blue-600 text-white font-black py-1.5 rounded-lg text-[9px] uppercase hover:bg-blue-500">📂 Load JSON</button>
+                        <input type="file" id="fileInput" onchange="loadOrderData(event)" class="hidden" accept=".json">
+                    </div>
+                </div>
+
+                <div class="pt-2 text-center">
+                    <button onclick="restoreMaster()" class="w-full bg-red-50 text-red-700 border border-red-200 font-bold py-1.5 rounded-xl uppercase text-[8px] hover:bg-red-100 transition-all">Reset Full Manifest</button>
+                </div>
+            </div>
+
+            <!-- Main Workspace -->
+            <div class="lg:col-span-10 p-5 bg-white overflow-x-auto">
+                
+                <!-- TAB 1: ORDER WORKSPACE -->
+                <div id="tab-workspace-orders">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center gap-2 flex-1 max-w-lg">
+                            <input type="text" id="searchInput" oninput="appState.search = this.value; renderTable();" placeholder="Search Master Catalog..." class="px-4 py-2 bg-white border border-slate-300 rounded-xl text-sm outline-none focus:border-emerald-600 w-full shadow-sm font-medium">
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button onclick="appState.filterActiveOnly = !appState.filterActiveOnly; renderTable();" id="btn-filter-active" class="px-3.5 py-2 rounded-xl text-xs font-bold uppercase transition-all shadow-sm bg-white text-slate-600 border border-slate-300">
+                                Show All Items
+                            </button>
+                            <button onclick="appState.filterStaplesOnly = !appState.filterStaplesOnly; renderTable();" id="btn-filter-staples" class="px-3.5 py-2 rounded-xl text-xs font-bold uppercase transition-all shadow-sm bg-white text-slate-600 border border-slate-300">
+                                ⭐ Staples Filter
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-y-auto max-h-[750px] border border-slate-200 rounded-2xl shadow-lg custom-scroll">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-900 text-white sticky top-0 z-10 text-[11px] uppercase tracking-wider font-bold">
+                                <tr>
+                                    <th class="p-3.5 w-[28%] text-left">Variety & Landed Guide</th>
+                                    <th class="p-3.5 text-center w-[12%] bg-emerald-950">Retail CAD</th>
+                                    <th class="p-3.5 text-center w-[12%] bg-blue-950">WS CAD</th>
+                                    <th class="p-3.5 text-center w-[14%]">Order Qty</th>
+                                    <th class="p-3.5 text-right w-[14%] bg-slate-800">Total Landed</th>
+                                    <th class="p-3.5 text-right w-[20%]">Margin Analysis & %</th>
+                                </tr>
+                            </thead>
+                            <tbody id="catalog-table-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 2: INTERNAL SHRINKAGE -->
+                <div id="tab-workspace-waste" class="hidden space-y-6">
+                    <div class="bg-red-50/60 border border-red-200 p-4 rounded-2xl shadow-sm space-y-3">
+                        <h3 class="text-lg font-black uppercase text-red-900">🗑️ Log Internal Loss Record</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                            <div class="md:col-span-3">
+                                <label class="text-[10px] font-black uppercase text-red-800 block mb-1">Select Date</label>
+                                <input type="date" id="wasteDate" class="w-full p-2 bg-white border border-red-200 rounded-xl font-mono text-sm font-bold text-slate-800 outline-none">
+                            </div>
+                            <div class="md:col-span-4">
+                                <label class="text-[10px] font-black uppercase text-red-800 block mb-1">Botanical Variety</label>
+                                <select id="wasteItemSelect" class="w-full p-2 bg-white border border-red-200 rounded-xl text-sm font-bold text-slate-800 outline-none"></select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="text-[10px] font-black uppercase text-red-800 block mb-1">Units Lost</label>
+                                <input type="number" min="1" value="1" id="wasteQty" class="w-full p-2 bg-white border border-red-200 rounded-xl font-mono text-sm font-bold text-slate-800 outline-none">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="text-[10px] font-black uppercase text-red-800 block mb-1">Reason for Loss</label>
+                                <select id="wasteReason" class="w-full p-2 bg-white border border-red-200 rounded-xl text-sm font-bold text-slate-800 outline-none">
+                                    <option value="Rot / Fungus">Rot / Fungus</option>
+                                    <option value="Dehydration">Dehydration / Drying</option>
+                                    <option value="Physical Damage">Physical / Transit Damage</option>
+                                    <option value="Pest Damage">Pest Damage</option>
+                                    <option value="Cold / Freeze">Cold / Freeze Damage</option>
+                                    <option value="Unsold / Expired">Unsold / Quality Loss</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex justify-end pt-2">
+                            <button onclick="addWasteLog()" class="bg-red-700 text-white font-black px-6 py-2 rounded-xl text-xs uppercase hover:bg-red-600 transition-all shadow-sm">
+                                + Save Entry
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
+                        <div class="p-4 bg-slate-900 text-white font-black uppercase tracking-tight">Internal Loss Register</div>
+                        <div class="overflow-y-auto max-h-[450px] custom-scroll">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-100 text-slate-700 text-[10px] uppercase font-black tracking-wider border-b">
+                                    <tr>
+                                        <th class="p-3.5 w-[15%]">Date</th>
+                                        <th class="p-3.5 w-[35%]">Variety</th>
+                                        <th class="p-3.5 text-center w-[12%]">Qty Lost</th>
+                                        <th class="p-3.5 w-[20%]">Reason</th>
+                                        <th class="p-3.5 text-right w-[18%]">Loss (CAD)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="waste-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: SUPPLIER LOSS CLAIM ENGINE -->
+                <div id="tab-workspace-claim" class="hidden space-y-6">
+                    <div class="bg-amber-50/80 border border-amber-200 p-5 rounded-2xl shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
+                            <div>
+                                <h3 class="text-lg font-black uppercase text-amber-950 leading-none">📢 Custom Supplier Shipment Loss Report Builder</h3>
+                                <p class="text-xs text-amber-800 font-medium mt-1">Generate a formal USD claim report for damaged or rotted plants upon arrival.</p>
+                            </div>
+                            <button onclick="generateSupplierClaimPDF()" class="bg-amber-700 text-white font-black px-5 py-2.5 rounded-xl text-xs uppercase hover:bg-amber-600 transition-all shadow-md">
+                                📄 Export Supplier Loss Report (PDF)
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-white p-3.5 rounded-xl border border-amber-200/60 shadow-2xs">
+                            <div class="md:col-span-3">
+                                <label class="text-[10px] font-black uppercase text-amber-900 block mb-1">Arrival Date</label>
+                                <input type="date" id="claimArrivalDate" onchange="appState.claimHeader.arrivalDate = this.value; saveToStorage();" class="w-full p-2 bg-slate-50 border border-amber-200 rounded-xl font-mono text-xs font-bold text-slate-800 outline-none">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="text-[10px] font-black uppercase text-amber-900 block mb-1">Air Waybill / Tracking #</label>
+                                <input type="text" id="claimAwb" oninput="appState.claimHeader.awb = this.value; saveToStorage();" placeholder="e.g. AWB-98234-X" class="w-full p-2 bg-slate-50 border border-amber-200 rounded-xl text-xs font-bold text-slate-800 outline-none">
+                            </div>
+                            <div class="md:col-span-6">
+                                <label class="text-[10px] font-black uppercase text-amber-900 block mb-1">Supplier Name</label>
+                                <input type="text" id="claimSupplierName" oninput="appState.claimHeader.supplierName = this.value; saveToStorage();" placeholder="e.g. Botanical Nursery Partner" class="w-full p-2 bg-slate-50 border border-amber-200 rounded-xl text-xs font-bold text-slate-800 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
+                            <div class="md:col-span-4">
+                                <label class="text-[10px] font-black uppercase text-amber-900 block mb-1">Select Botanical Variety</label>
+                                <select id="claimItemSelect" class="w-full p-2 bg-white border border-amber-200 rounded-xl text-xs font-bold text-slate-800 outline-none"></select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="text-[10px] font-black uppercase text-amber-900 block mb-1">Defect Qty</label>
+                                <input type="number" min="1" value="1" id="claimQty" class="w-full p-2 bg-white border border-amber-200 rounded-xl font-mono text-xs font-bold text-slate-800 outline-none">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="text-[10px] font-black uppercase text-amber-900 block mb-1">Damage Category</label>
+                                <select id="claimDefectType" class="w-full p-2 bg-white border border-amber-200 rounded-xl text-xs font-bold text-slate-800 outline-none">
+                                    <option value="Transit Damage / Crushed">Transit Damage / Crushed</option>
+                                    <option value="Severe Rot / Fungus">Severe Rot / Fungus</option>
+                                    <option value="Freezing / Cold Burn">Freezing / Cold Burn</option>
+                                    <option value="Missing Units / Shortage">Missing / Short Shipped</option>
+                                    <option value="Dead on Arrival">Dead on Arrival (DOA)</option>
+                                    <option value="Substandard Quality">Substandard Quality</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="text-[10px] font-black uppercase text-amber-900 block mb-1">Inspection Note</label>
+                                <input type="text" id="claimNotes" placeholder="e.g. Center rotted" class="w-full p-2 bg-white border border-amber-200 rounded-xl text-xs font-medium text-slate-800 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end pt-2">
+                            <button onclick="addSupplierClaimItem()" class="bg-amber-800 text-white font-black px-6 py-2 rounded-xl text-xs uppercase hover:bg-amber-700 transition-all shadow-sm">
+                                + Add Defect Item to Claim
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
+                        <div class="p-4 bg-slate-900 text-white font-black uppercase tracking-tight">Reported Shipment Loss Items</div>
+                        <div class="overflow-y-auto max-h-[450px] custom-scroll">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-100 text-slate-700 text-[10px] uppercase font-black tracking-wider border-b">
+                                    <tr>
+                                        <th class="p-3.5 w-[30%]">Variety</th>
+                                        <th class="p-3.5 text-center w-[12%]">Defect Qty</th>
+                                        <th class="p-3.5 text-right w-[15%]">USD Unit</th>
+                                        <th class="p-3.5 text-right w-[18%]">Claim Credit (USD)</th>
+                                        <th class="p-3.5 w-[25%]">Damage Reason</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="claim-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const masterData = [
+            {"v": "Tillandsia Aeranthos", "s": "R", "p": 0.6, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 400},
+            {"v": "Tillandsia Aeranthos", "s": "L", "p": 0.8, "c": "Large", "q": 0, "isStaple": false, "box_limit": 250},
+            {"v": "Tillandsia Albertiana", "s": "R", "p": 0.6, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 400},
+            {"v": "Tillandsia Argentea", "s": "Mini", "p": 0.12, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 5000},
+            {"v": "Tillandsia Argentea", "s": "S", "p": 0.15, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 3000},
+            {"v": "Tillandsia Argentea", "s": "R", "p": 0.17, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 1500},
+            {"v": "Tillandsia Argentea", "s": "L", "p": 0.2, "c": "Large", "q": 0, "isStaple": false, "box_limit": 1000},
+            {"v": "Tillandsia Baileyii", "s": "Mini", "p": 0.22, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 1500},
+            {"v": "Tillandsia Baileyii", "s": "S", "p": 0.2675, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Baileyii", "s": "R", "p": 0.321, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Baileyii", "s": "L", "p": 0.42, "c": "Large", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Baileyii", "s": "XL", "p": 0.6, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 200},
+            {"v": "Tillandsia Brachycaulos Multiflora", "s": "Mini", "p": 0.27, "c": "Mini", "q": 0, "isStaple": true, "box_limit": 2000},
+            {"v": "Tillandsia Brachycaulos Multiflora", "s": "S", "p": 0.27, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 1000},
+            {"v": "Tillandsia Brachycaulos Multiflora", "s": "R", "p": 0.32, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 600},
+            {"v": "Tillandsia Brachycaulos Multiflora", "s": "L", "p": 0.43, "c": "Large", "q": 0, "isStaple": true, "box_limit": 400},
+            {"v": "Tillandsia Brachycaulos Multiflora", "s": "XL", "p": 0.55, "c": "Premium", "q": 0, "isStaple": true, "box_limit": 250},
+            {"v": "Tillandsia Bulbosa", "s": "Mini", "p": 0.27, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 5000},
+            {"v": "Tillandsia Bulbosa", "s": "S", "p": 0.32, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 3000},
+            {"v": "Tillandsia Bulbosa", "s": "R", "p": 0.43, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 1000},
+            {"v": "Tillandsia Bulbosa", "s": "L", "p": 0.54, "c": "Large", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Butzii", "s": "Mini", "p": 0.22, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 5000},
+            {"v": "Tillandsia Butzii", "s": "S", "p": 0.27, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 3000},
+            {"v": "Tillandsia Butzii", "s": "R", "p": 0.32, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 1000},
+            {"v": "Tillandsia Butzii", "s": "L", "p": 0.42, "c": "Large", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Butzii", "s": "XL", "p": 0.54, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Cacticola", "s": "R", "p": 0.7, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 350},
+            {"v": "Tillandsia Capitata", "s": "Mini", "p": 0.22, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 2000},
+            {"v": "Tillandsia Capitata", "s": "S", "p": 0.27, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 1000},
+            {"v": "Tillandsia Capitata", "s": "R", "p": 0.35, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 600},
+            {"v": "Tillandsia Capitata", "s": "L", "p": 0.48, "c": "Large", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Capitata", "s": "XL", "p": 0.6, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 150},
+            {"v": "Tillandsia Capitata + Caput", "s": "R", "p": 1.0, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Caput Medusae", "s": "Mini", "p": 0.22, "c": "Mini", "q": 0, "isStaple": true, "box_limit": 2000},
+            {"v": "Tillandsia Caput Medusae", "s": "S", "p": 0.27, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 1000},
+            {"v": "Tillandsia Caput Medusae", "s": "R", "p": 0.32, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 650},
+            {"v": "Tillandsia Caput Medusae", "s": "L", "p": 0.48, "c": "Large", "q": 0, "isStaple": true, "box_limit": 400},
+            {"v": "Tillandsia Caput Medusae", "s": "XL", "p": 0.6, "c": "Premium", "q": 0, "isStaple": true, "box_limit": 300},
+            {"v": "Tillandsia Fasciculata Tricolor", "s": "Mini", "p": 0.27, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 1500},
+            {"v": "Tillandsia Fasciculata Tricolor", "s": "S", "p": 0.32, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Fasciculata Tricolor", "s": "R", "p": 0.43, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Fasciculata Tricolor", "s": "L", "p": 0.54, "c": "Large", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Fasciculata Tricolor", "s": "XL", "p": 1.25, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 150},
+            {"v": "Tillandsia Festucoides", "s": "R", "p": 0.4, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Filifolia", "s": "R", "p": 0.4, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Harrisii", "s": "Mini", "p": 0.43, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 750},
+            {"v": "Tillandsia Harrisii", "s": "S", "p": 0.48, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Harrisii", "s": "R", "p": 0.6, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 350},
+            {"v": "Tillandsia Harrisii", "s": "L", "p": 0.9, "c": "Large", "q": 0, "isStaple": false, "box_limit": 200},
+            {"v": "Tillandsia Harrisii", "s": "XL", "p": 1.5, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 150},
+            {"v": "Tillandsia Ionantha Ionantha", "s": "Mini", "p": 0.12, "c": "Mini", "q": 0, "isStaple": true, "box_limit": 4000},
+            {"v": "Tillandsia Ionantha Ionantha", "s": "S", "p": 0.15, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 2000},
+            {"v": "Tillandsia Ionantha Ionantha", "s": "R", "p": 0.17, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 1500},
+            {"v": "Tillandsia Ionantha Ionantha", "s": "L", "p": 0.2, "c": "Large", "q": 0, "isStaple": true, "box_limit": 1000},
+            {"v": "Tillandsia Ionantha Ionantha", "s": "XL", "p": 0.27, "c": "Premium", "q": 0, "isStaple": true, "box_limit": 600},
+            {"v": "Tillandsia Ionantha Pink", "s": "R", "p": 0.22, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 1200},
+            {"v": "Tillandsia Ionantha Rubra", "s": "Mini", "p": 0.3, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 3000},
+            {"v": "Tillandsia Ionantha Rubra", "s": "S", "p": 0.25, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 2000},
+            {"v": "Tillandsia Ionantha Rubra", "s": "R", "p": 0.3, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 1200},
+            {"v": "Tillandsia Ionantha Rubra", "s": "L", "p": 0.4, "c": "Large", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Ionantha Scaposa", "s": "Mini", "p": 0.12, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 3000},
+            {"v": "Tillandsia Ionantha Scaposa", "s": "S", "p": 0.15, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 2000},
+            {"v": "Tillandsia Ionantha Scaposa", "s": "R", "p": 0.17, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 1200},
+            {"v": "Tillandsia Ionantha Scaposa", "s": "L", "p": 0.2, "c": "Large", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Ionantha Scaposa", "s": "XL", "p": 0.27, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Juncea", "s": "Mini", "p": 0.22, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 1500},
+            {"v": "Tillandsia Juncea", "s": "S", "p": 0.27, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Juncea", "s": "R", "p": 0.32, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Juncea", "s": "L", "p": 0.4, "c": "Large", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Juncea", "s": "XL", "p": 0.5, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 200},
+            {"v": "Tillandsia Juncifolia", "s": "Mini", "p": 0.22, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 1500},
+            {"v": "Tillandsia Juncifolia", "s": "S", "p": 0.27, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Juncifolia", "s": "R", "p": 0.32, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Juncifolia", "s": "L", "p": 0.47, "c": "Large", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Juncifolia", "s": "XL", "p": 0.6, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 200},
+            {"v": "Tillandsia Melanocrater Tricolor", "s": "Mini", "p": 0.22, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 1500},
+            {"v": "Tillandsia Melanocrater Tricolor", "s": "S", "p": 0.27, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 800},
+            {"v": "Tillandsia Melanocrater Tricolor", "s": "R", "p": 0.32, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Melanocrater Tricolor", "s": "L", "p": 0.45, "c": "Large", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Melanocrater Tricolor", "s": "XL", "p": 1.0, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 150},
+            {"v": "Tillandsia Plageotropica", "s": "R", "p": 0.5, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Pruinosa", "s": "S", "p": 0.6, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 400},
+            {"v": "Tillandsia Rubra Compacta", "s": "R", "p": 0.3, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 600},
+            {"v": "Tillandsia Rubra Compacta", "s": "L", "p": 0.4, "c": "Large", "q": 0, "isStaple": false, "box_limit": 400},
+            {"v": "Tillandsia Seleriana", "s": "R", "p": 0.75, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 250},
+            {"v": "Tillandsia Seleriana", "s": "L", "p": 0.9, "c": "Large", "q": 0, "isStaple": false, "box_limit": 150},
+            {"v": "Tillandsia Straminea", "s": "R", "p": 0.7, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 250},
+            {"v": "Tillandsia Straminea", "s": "L", "p": 1.5, "c": "Large", "q": 0, "isStaple": false, "box_limit": 120},
+            {"v": "Tillandsia Streptophilla", "s": "mini", "p": 0.4, "c": "Mini", "q": 0, "isStaple": false, "box_limit": 1000},
+            {"v": "Tillandsia Streptophilla", "s": "SMALL", "p": 0.6, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Streptophilla", "s": "REG", "p": 1.0, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 250},
+            {"v": "Tillandsia Streptophilla", "s": "Large", "p": 1.35, "c": "Large", "q": 0, "isStaple": false, "box_limit": 150},
+            {"v": "Tillandsia Streptophilla", "s": "XLarge", "p": 1.5, "c": "Premium", "q": 0, "isStaple": false, "box_limit": 80},
+            {"v": "Tillandsia Stricta", "s": "R", "p": 1.05, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 400},
+            {"v": "Tillandsia Stricta", "s": "L", "p": 0.75, "c": "Large", "q": 0, "isStaple": false, "box_limit": 250},
+            {"v": "Tillandsia Stricta + Aeranthos", "s": "R", "p": 0.7, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 400},
+            {"v": "Tillandsia Stricta + Aeranthos", "s": "L", "p": 0.9, "c": "Large", "q": 0, "isStaple": false, "box_limit": 250},
+            {"v": "Tillandsia Tenuifolia", "s": "R", "p": 0.65, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 500},
+            {"v": "Tillandsia Tenuifolia", "s": "L", "p": 0.8, "c": "Large", "q": 0, "isStaple": false, "box_limit": 300},
+            {"v": "Tillandsia Tenuifolia Rosetada", "s": "L", "p": 1.0, "c": "Large", "q": 0, "isStaple": false, "box_limit": 250},
+            {"v": "Tillandsia Usneoides", "s": "R", "p": 1.5, "c": "Regular", "q": 0, "isStaple": false, "box_limit": 100},
+            {"v": "Tillandsia Xerographica", "s": "Mini Mini", "p": 2.0, "c": "Mini", "q": 0, "isStaple": true, "box_limit": 500},
+            {"v": "Tillandsia Xerographica", "s": "Mini", "p": 2.9, "c": "Mini", "q": 0, "isStaple": true, "box_limit": 300},
+            {"v": "Tillandsia Xerographica", "s": "S", "p": 3.0, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 180},
+            {"v": "Tillandsia Xerographica", "s": "R", "p": 3.75, "c": "Regular", "q": 0, "isStaple": true, "box_limit": 100},
+            {"v": "Tillandsia Xerographica", "s": "L", "p": 4.65, "c": "Large", "q": 0, "isStaple": true, "box_limit": 50}
+        ];
+
+        const categoryOptions = ["Mini", "Regular", "Large", "Premium", "Specimen"];
+
+        let appState = {
+            currentTab: 'orders',
+            pricingTab: 'retail',
+            search: '',
+            filterActiveOnly: false,
+            filterStaplesOnly: false,
+            exRate: 1.37,
+            poNumber: 'PMB-' + new Date().toISOString().slice(2,10).replace(/-/g,''),
+            logistics: { boxQty: 1, boxUnitPrice: 4.10, freightFee: 45.00, exportDocsFee: 100.00 },
+            prices: {
+                retail: { "Mini": 5.00, "Regular": 10.00, "Large": 15.00, "Premium": 25.00, "Specimen": 50.00 },
+                wholesale: { "Mini": 2.50, "Regular": 5.00, "Large": 8.00, "Premium": 12.00, "Specimen": 25.00 }
+            },
+            catalog: JSON.parse(JSON.stringify(masterData)),
+            wasteLogs: [],
+            supplierClaims: [],
+            claimHeader: {
+                arrivalDate: new Date().toISOString().slice(0, 10),
+                awb: '',
+                supplierName: 'Botanical Nursery Partner'
+            }
+        };
+
+        const getMultiplier = () => appState.exRate + 0.75;
+        
+        const getItemProfit = (item, type) => {
+            const qty = item.q || 0;
+            const landed = item.p * getMultiplier();
+            const defaultP = appState.prices[type][item.c] || 0;
+            const sellPrice = type === 'retail' ? (item.sp_r || defaultP) : (item.sp_w || defaultP);
+            return qty * (sellPrice - landed);
+        };
+
+        const getItemMarginPercent = (item, type) => {
+            const landed = item.p * getMultiplier();
+            const defaultP = appState.prices[type][item.c] || 0;
+            const sellPrice = type === 'retail' ? (item.sp_r || defaultP) : (item.sp_w || defaultP);
+            if (!sellPrice || sellPrice <= 0) return 0;
+            return ((sellPrice - landed) / sellPrice) * 100;
+        };
+
+        function updateTotals() {
+            const currentMultiplier = getMultiplier();
+            
+            const totalUnits = appState.catalog.reduce((s, i) => s + (i.q || 0), 0);
+            const inventoryUSD = appState.catalog.reduce((s, i) => s + ((i.q || 0) * (i.p || 0)), 0);
+            const grandTotalCAD = (inventoryUSD * currentMultiplier) + ((appState.logistics.boxQty * appState.logistics.boxUnitPrice + appState.logistics.freightFee + appState.logistics.exportDocsFee) * appState.exRate);
+            const totalClaimUSD = appState.supplierClaims.reduce((s, c) => s + (c.totalUSD || 0), 0);
+
+            const boxFillPct = appState.catalog.reduce((sum, item) => {
+                if (!item.q) return sum;
+                return sum + ((item.q / (item.box_limit || 200)) * 100);
+            }, 0);
+            const boxesNeeded = Math.max(1, Math.ceil(boxFillPct / 100));
+            appState.logistics.boxQty = boxesNeeded;
+
+            document.getElementById('stat-total-units').innerText = totalUnits.toLocaleString();
+            document.getElementById('stat-claim-usd').innerText = '$' + totalClaimUSD.toFixed(2);
+            document.getElementById('stat-grand-total-cad').innerText = '$' + Math.round(grandTotalCAD).toLocaleString();
+            document.getElementById('stat-multiplier').innerText = currentMultiplier.toFixed(2) + 'x';
+            
+            document.getElementById('box-fill-pct').innerText = Math.round(boxFillPct) + '%';
+            document.getElementById('box-needed-count').innerText = boxesNeeded;
+            document.getElementById('box-space-left').innerText = Math.max(0, Math.round(100 - (boxFillPct % 100 || (boxFillPct > 0 ? 0 : 100)))) + '% Left';
+            document.getElementById('box-fill-bar').style.width = Math.min(100, boxFillPct % 100 || (boxFillPct > 0 ? 100 : 0)) + '%';
+            document.getElementById('box-cost-total').innerText = '$' + (boxesNeeded * appState.logistics.boxUnitPrice).toFixed(2);
+
+            saveToStorage();
+        }
+
+        function render() {
+            document.getElementById('poNumberInput').value = appState.poNumber;
+            document.getElementById('exRateInput').value = appState.exRate;
+            document.getElementById('boxQtyInput').value = appState.logistics.boxQty;
+            document.getElementById('freightInput').value = appState.logistics.freightFee;
+            document.getElementById('exportDocsInput').value = appState.logistics.exportDocsFee;
+
+            renderPricingDefaults();
+            renderTable();
+            renderWasteTable();
+            renderClaimTable();
+            populateSelectOptions();
+            updateTotals();
+        }
+
+        function renderPricingDefaults() {
+            const container = document.getElementById('pricing-defaults-list');
+            container.innerHTML = categoryOptions.map(cat => `
+                <div class="flex items-center justify-between gap-1.5">
+                    <label class="text-[9px] font-bold uppercase w-14 truncate text-slate-500">${cat}</label>
+                    <input type="number" step="0.01" value="${appState.prices[appState.pricingTab][cat]}" oninput="appState.prices['${appState.pricingTab}']['${cat}'] = parseFloat(this.value)||0; updateTotals();" class="w-full p-1 text-xs border rounded-lg font-bold text-right bg-slate-50 outline-none border-slate-200">
+                </div>
+            `).join('');
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('catalog-table-body');
+            const mult = getMultiplier();
+            const search = appState.search.toLowerCase();
+
+            const filtered = appState.catalog.filter(i => {
+                const matchSearch = i.v.toLowerCase().includes(search) || i.s.toLowerCase().includes(search) || i.c.toLowerCase().includes(search);
+                const matchActive = appState.filterActiveOnly ? (i.q > 0) : true;
+                const matchStaples = appState.filterStaplesOnly ? i.isStaple : true;
+                return matchSearch && matchActive && matchStaples;
+            });
+
+            tbody.innerHTML = filtered.map((item) => {
+                const realIdx = appState.catalog.indexOf(item);
+                const landedUnit = (item.p * mult).toFixed(2);
+                const isOrdered = item.q > 0;
+                const rFallback = appState.prices.retail[item.c].toFixed(2);
+                const wFallback = appState.prices.wholesale[item.c].toFixed(2);
+
+                return `
+                    <tr id="row-${realIdx}" class="${isOrdered ? 'bg-emerald-50/90 border-l-8 border-l-emerald-600 font-medium' : 'hover:bg-slate-50/80'}">
+                        <td class="p-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-lg font-black text-slate-900 leading-tight">${item.v.replace(/^Tillandsia\s+/i, '')}</span>
+                                <span class="bg-slate-100 text-slate-700 text-[10px] font-black uppercase px-2 py-0.5 rounded-lg border border-slate-200">Supp Size: ${item.s}</span>
+                                ${isOrdered ? '<span class="bg-emerald-600 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full">✓ ORDERED</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-1 my-1.5">
+                                ${categoryOptions.map(cat => `
+                                    <button onclick="appState.catalog[${realIdx}].c='${cat}'; renderTable(); updateTotals();" class="px-2 py-0.5 rounded-md text-[9px] uppercase font-bold ${item.c === cat ? 'bg-emerald-700 text-white font-black' : 'bg-slate-100 text-slate-600 border border-slate-200'}">${cat}</button>
+                                `).join('')}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="landed-tag-${realIdx}" class="bg-red-50 text-red-700 px-2 py-0.5 rounded-md border border-red-100 text-xs font-mono font-black">Landed: $${landedUnit}</span>
+                                <div class="flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                                    <span class="text-[9px] font-black text-slate-500 uppercase">Supp $:</span>
+                                    <input type="number" step="0.05" value="${item.p}" oninput="appState.catalog[${realIdx}].p = parseFloat(this.value)||0; updateRowCalculations(${realIdx});" class="w-12 bg-transparent text-[10px] font-bold font-mono text-slate-800 text-right outline-none">
+                                </div>
+                                <div class="flex items-center gap-1 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">
+                                    <span class="text-[9px] font-black text-slate-400 uppercase">Box Max:</span>
+                                    <input type="number" min="1" value="${item.box_limit || 200}" oninput="appState.catalog[${realIdx}].box_limit = parseInt(this.value)||200; updateTotals();" class="w-12 bg-transparent text-[10px] font-bold font-mono text-slate-700 text-right outline-none">
+                                </div>
+                            </div>
+                        </td>
+                        <td class="p-3 text-center">
+                            <input type="number" step="0.01" value="${item.sp_r || ''}" placeholder="${rFallback}" oninput="appState.catalog[${realIdx}].sp_r = parseFloat(this.value)||null; updateRowCalculations(${realIdx});" class="w-full p-2 text-center text-lg border border-slate-200 rounded-xl font-mono font-black text-emerald-900 ph-retail outline-none">
+                        </td>
+                        <td class="p-3 text-center">
+                            <input type="number" step="0.01" value="${item.sp_w || ''}" placeholder="${wFallback}" oninput="appState.catalog[${realIdx}].sp_w = parseFloat(this.value)||null; updateRowCalculations(${realIdx});" class="w-full p-2 text-center text-lg border border-slate-200 rounded-xl font-mono font-black text-blue-900 ph-ws outline-none">
+                        </td>
+                        <td class="p-3 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="adjustQty(${realIdx}, -1)" class="w-8 h-8 bg-slate-100 border border-slate-200 rounded-xl font-black text-base">-</button>
+                                <input type="number" id="qty-input-${realIdx}" value="${item.q || 0}" min="0" oninput="appState.catalog[${realIdx}].q = parseInt(this.value)||0; updateRowCalculations(${realIdx});" class="w-16 border border-slate-300 rounded-xl p-1 text-center font-black text-lg bg-white">
+                                <button onclick="adjustQty(${realIdx}, 1)" class="w-8 h-8 bg-emerald-100 border border-emerald-200 rounded-xl font-black text-emerald-800 text-base">+</button>
+                            </div>
+                        </td>
+                        <td id="landed-total-${realIdx}" class="p-3 text-right font-mono font-black text-slate-900 text-lg bg-slate-50/50">
+                            $${((item.q || 0) * item.p * mult).toFixed(2)}
+                        </td>
+                        <td id="margin-analysis-${realIdx}" class="p-3 text-right font-mono font-black text-xs">
+                            ${isOrdered ? getMarginAnalysisHTML(item) : '<span class="text-slate-300 italic opacity-40">---</span>'}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function getMarginAnalysisHTML(item) {
+            return `
+                <div class="text-emerald-700 flex justify-between items-center gap-1">
+                    <span>R: $${getItemProfit(item, 'retail').toFixed(0)}</span>
+                    <span class="bg-emerald-600 text-white px-2 py-0.5 rounded-full text-[10px]">${getItemMarginPercent(item, 'retail').toFixed(0)}% Margin</span>
+                </div>
+                <div class="text-blue-800 flex justify-between items-center gap-1 mt-1">
+                    <span>W: $${getItemProfit(item, 'wholesale').toFixed(0)}</span>
+                    <span class="bg-blue-700 text-white px-2 py-0.5 rounded-full text-[10px]">${getItemMarginPercent(item, 'wholesale').toFixed(0)}% Margin</span>
+                </div>
+            `;
+        }
+
+        function adjustQty(realIdx, delta) {
+            const item = appState.catalog[realIdx];
+            item.q = Math.max(0, (item.q || 0) + delta);
+            const qtyInput = document.getElementById(`qty-input-${realIdx}`);
+            if (qtyInput) qtyInput.value = item.q;
+            updateRowCalculations(realIdx);
+        }
+
+        function updateRowCalculations(realIdx) {
+            const item = appState.catalog[realIdx];
+            const mult = getMultiplier();
+            
+            const landedTag = document.getElementById(`landed-tag-${realIdx}`);
+            if (landedTag) landedTag.innerText = `Landed: $${(item.p * mult).toFixed(2)}`;
+
+            const landedTotal = document.getElementById(`landed-total-${realIdx}`);
+            if (landedTotal) landedTotal.innerText = `$${((item.q || 0) * item.p * mult).toFixed(2)}`;
+
+            const marginAnalysis = document.getElementById(`margin-analysis-${realIdx}`);
+            if (marginAnalysis) {
+                marginAnalysis.innerHTML = item.q > 0 ? getMarginAnalysisHTML(item) : '<span class="text-slate-300 italic opacity-40">---</span>';
+            }
+
+            const row = document.getElementById(`row-${realIdx}`);
+            if (row) {
+                if (item.q > 0) {
+                    row.className = 'bg-emerald-50/90 border-l-8 border-l-emerald-600 font-medium';
+                } else {
+                    row.className = 'hover:bg-slate-50/80';
+                }
+            }
+
+            updateTotals();
+        }
+
+        function renderWasteTable() {
+            const tbody = document.getElementById('waste-table-body');
+            tbody.innerHTML = appState.wasteLogs.map((log) => `
+                <tr class="hover:bg-red-50/40">
+                    <td class="p-3.5 font-mono font-bold">${log.date}</td>
+                    <td class="p-3.5 font-black text-slate-900">${log.v} (${log.s})</td>
+                    <td class="p-3.5 text-center font-mono font-black text-red-600">${log.q}</td>
+                    <td class="p-3.5"><span class="bg-red-100 text-red-800 px-2 py-0.5 rounded-full font-bold text-[10px]">${log.reason}</span></td>
+                    <td class="p-3.5 text-right font-mono font-black text-red-700">$${log.lossCAD.toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderClaimTable() {
+            const tbody = document.getElementById('claim-table-body');
+            tbody.innerHTML = appState.supplierClaims.map((claim) => `
+                <tr class="hover:bg-amber-50/40">
+                    <td class="p-3.5 font-black text-slate-900">${claim.v} (${claim.s})</td>
+                    <td class="p-3.5 text-center font-mono font-black text-amber-800">${claim.q}</td>
+                    <td class="p-3.5 text-right font-mono font-bold">$${claim.unitUSD.toFixed(2)}</td>
+                    <td class="p-3.5 text-right font-mono font-black text-amber-800">$${claim.totalUSD.toFixed(2)}</td>
+                    <td class="p-3.5"><span class="bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full font-bold text-[10px]">${claim.defectType}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function populateSelectOptions() {
+            const wasteSelect = document.getElementById('wasteItemSelect');
+            const claimSelect = document.getElementById('claimItemSelect');
+            
+            const options = appState.catalog.map((item, idx) => `
+                <option value="${idx}">${item.v} (${item.s}) - $${item.p.toFixed(2)} USD</option>
+            `).join('');
+
+            wasteSelect.innerHTML = options;
+            claimSelect.innerHTML = options;
+        }
+
+        function switchTab(tab) {
+            appState.currentTab = tab;
+            document.getElementById('tab-workspace-orders').classList.add('hidden');
+            document.getElementById('tab-workspace-waste').classList.add('hidden');
+            document.getElementById('tab-workspace-claim').classList.add('hidden');
+            
+            document.getElementById('nav-orders').classList.remove('active');
+            document.getElementById('nav-waste').classList.remove('active');
+            document.getElementById('nav-claim').classList.remove('active');
+
+            document.getElementById('tab-workspace-' + tab).classList.remove('hidden');
+            document.getElementById('nav-' + tab).classList.add('active');
+        }
+
+        function addWasteLog() {
+            const idx = document.getElementById('wasteItemSelect').value;
+            const selected = appState.catalog[idx];
+            const qty = parseInt(document.getElementById('wasteQty').value) || 1;
+            const date = document.getElementById('wasteDate').value || new Date().toISOString().slice(0, 10);
+            const reason = document.getElementById('wasteReason').value;
+
+            appState.wasteLogs.unshift({
+                id: 'WST-' + Date.now(),
+                date: date,
+                v: selected.v,
+                s: selected.s,
+                q: qty,
+                reason: reason,
+                lossCAD: qty * selected.p * getMultiplier()
+            });
+            render();
+        }
+
+        function addSupplierClaimItem() {
+            const idx = document.getElementById('claimItemSelect').value;
+            const selected = appState.catalog[idx];
+            const qty = parseInt(document.getElementById('claimQty').value) || 1;
+            const defectType = document.getElementById('claimDefectType').value;
+            const notes = document.getElementById('claimNotes').value;
+
+            appState.supplierClaims.unshift({
+                id: 'CLM-' + Date.now(),
+                v: selected.v,
+                s: selected.s,
+                q: qty,
+                unitUSD: selected.p,
+                totalUSD: qty * selected.p,
+                defectType: defectType,
+                notes: notes
+            });
+            document.getElementById('claimNotes').value = '';
+            render();
+        }
+
+        function generatePDF() {
+            const { jsPDF } = window.jspdf || window;
+            const doc = new jsPDF();
+            const active = appState.catalog.filter(x => x.q > 0);
+            if (active.length === 0) return alert("Select quantities first!");
+
+            doc.setFillColor(6, 78, 59);
+            doc.rect(0, 0, 210, 42, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20); doc.setFont("helvetica", "bold");
+            doc.text("PHILMANS MODERN BOTANICALS", 15, 20);
+            doc.setFontSize(9); doc.setFont("helvetica", "normal");
+            doc.text(`PO NO: ${appState.poNumber}`, 15, 35);
+
+            const rows = active.map(i => [i.v, i.s, i.q, `$${i.p.toFixed(2)}`, `$${(i.q * i.p).toFixed(2)}`]);
+            doc.autoTable({ head: [['Variety', 'Supp Size', 'Qty', 'Unit (USD)', 'Total (USD)']], body: rows, startY: 48 });
+            doc.save(`PO_${appState.poNumber}.pdf`);
+        }
+
+        function generateReceivingSheet() {
+            const { jsPDF } = window.jspdf || window;
+            const doc = new jsPDF();
+            const active = appState.catalog.filter(x => x.q > 0);
+            if (active.length === 0) return alert("Select quantities first!");
+
+            doc.setFontSize(16); doc.setFont("helvetica", "bold");
+            doc.text("PHILMANS RECEIVING MANIFEST", 14, 16);
+            
+            const rows = active.map(i => ["[  ]", i.v, i.s, i.c, i.q, "_____", "___________________"]);
+            doc.autoTable({ head: [['Check', 'Variety', 'Supp Size', 'Internal Class', 'Expected', 'Arrived', 'Notes']], body: rows, startY: 24 });
+            doc.save(`ReceivingSheet_${appState.poNumber}.pdf`);
+        }
+
+        function generateSupplierClaimPDF() {
+            const { jsPDF } = window.jspdf || window;
+            const doc = new jsPDF();
+            if (appState.supplierClaims.length === 0) return alert("Add claim items first!");
+
+            doc.setFontSize(16); doc.setFont("helvetica", "bold");
+            doc.text("SHIPMENT LOSS & DAMAGE CLAIM REPORT", 14, 16);
+            
+            const rows = appState.supplierClaims.map(c => [c.v, c.s, c.q, `$${c.unitUSD.toFixed(2)}`, `$${c.totalUSD.toFixed(2)}`, c.defectType]);
+            doc.autoTable({ head: [['Variety', 'Supp Size', 'Qty', 'USD Unit', 'Total USD', 'Reason']], body: rows, startY: 28 });
+            doc.save(`SupplierClaim_${appState.poNumber}.pdf`);
+        }
+
+        function exportStoreCSV() {
+            let csv = "Name,Supp_Size,Class,Retail,Wholesale\n";
+            appState.catalog.forEach(i => csv += `"${i.v}","${i.s}","${i.c}","${(i.sp_r||appState.prices.retail[i.c]).toFixed(2)}","${(i.sp_w||appState.prices.wholesale[i.c]).toFixed(2)}"\n`);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `StoreSync_${appState.poNumber}.csv`; a.click();
+        }
+
+        function restoreMaster() {
+            if (confirm("Reset to factory defaults?")) {
+                appState.catalog = JSON.parse(JSON.stringify(masterData));
+                render();
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('phil_v153', JSON.stringify(appState));
+        }
+
+        window.onload = () => {
+            const saved = localStorage.getItem('phil_v153');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.catalog && parsed.catalog.length > 0) {
+                        masterData.forEach(masterItem => {
+                            const found = parsed.catalog.find(p => p.v === masterItem.v && p.s === masterItem.s);
+                            if (found) {
+                                masterItem.q = found.q || 0;
+                                masterItem.sp_r = found.sp_r || null;
+                                masterItem.sp_w = found.sp_w || null;
+                                masterItem.c = found.c || masterItem.c;
+                            }
+                        });
+                    }
+                    if (parsed.exRate) appState.exRate = parsed.exRate;
+                    if (parsed.poNumber) appState.poNumber = parsed.poNumber;
+                    if (parsed.logistics) Object.assign(appState.logistics, parsed.logistics);
+                    if (parsed.wasteLogs) appState.wasteLogs = parsed.wasteLogs;
+                    if (parsed.supplierClaims) appState.supplierClaims = parsed.claims || parsed.supplierClaims;
+                } catch(e){}
+            }
+            document.getElementById('wasteDate').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('claimArrivalDate').value = new Date().toISOString().slice(0, 10);
+            render();
+        };
+    </script>
+</body>
+</html>
